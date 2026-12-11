@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hotdesk: the journey</title>
+  <link rel="stylesheet" href="/style.css">
+  <!-- what add-ons bring, and the colour set chosen in Hotdesk (web/tokens/theme.js), apply here too -->
+  <link rel="stylesheet" href="/addons.css">
+  <script src="/addons.js"></script>
+  <script src="/kept.js"></script>
+  <script type="module" src="/tokens/theme.js" blocking="render"></script>
+  <style>
+    html, body { background: #dfeaf1; }
+    #j-intro, #j-controls {
+      padding: 8px 14px; border-radius: var(--r-panel); display: flex; gap: 12px; align-items: baseline;
+      background: var(--glass); box-shadow: var(--shadow); flex-wrap: wrap;
+    }
+    #j-intro { position: fixed; left: 12px; right: 12px; top: 10px; }
+    /* the caption stands on the controls, however many lines those take */
+    #j-bottom { position: fixed; left: 12px; right: 12px; bottom: 10px; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
+    #j-bottom > * { pointer-events: auto; }
+    #j-intro h1 { margin: 0; font-size: 15px; }
+    #j-intro p { margin: 0; color: var(--muted); flex: 1; min-width: 280px; }
+    #j-intro a { color: var(--accent); font-weight: 600; text-decoration: none; white-space: nowrap; }
+    #j-controls { align-self: stretch; align-items: center; row-gap: 6px; }
+    #j-controls label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+    #j-controls select, #j-controls input[type="number"] {
+      font: inherit; color: var(--ink); background: var(--paper); border: 1px solid color-mix(in srgb, var(--ink) 25%, transparent);
+      border-radius: var(--r-button); padding: 2px 6px;
+    }
+    #j-controls input[type="number"] { width: 4em; }
+    #j-controls input[type="range"] { flex: 1; min-width: 160px; accent-color: var(--accent); }
+    #j-controls .scrub { flex: 1; min-width: 240px; }
+    #j-controls button { border: 0; border-radius: var(--r-button); padding: 4px 12px; background: var(--accent); color: var(--on-accent); font-weight: 600; min-width: 5em; }
+    #j-caption {
+      padding: 7px 16px 8px; border-radius: var(--r-panel); text-align: center;
+      background: var(--glass); box-shadow: var(--shadow); white-space: nowrap;
+    }
+    #j-caption b { display: block; font-size: 16px; }
+    #j-caption span { color: var(--muted); font-size: 12.5px; }
+    /* where the card with a terminal would be, to see what is left of the window beside it */
+    #j-card-stand-in {
+      position: fixed; top: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--paper) 92%, transparent); box-shadow: var(--shadow);
+      display: grid; place-items: center; color: var(--muted); font-size: 13px;
+    }
+    #j-card-stand-in[hidden] { display: none; }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div id="j-card-stand-in" hidden>a terminal</div>
+  <section id="j-intro">
+    <h1>The journey</h1>
+    <p>What is shown for a few seconds when the office moves to another place: everybody who was in it, in the air.
+      It flies to the left when the way goes west and to the right when it goes east, and whoever is working
+      keeps working.</p>
+    <a href="/">Back to Hotdesk</a>
+  </section>
+  <div id="j-bottom">
+    <div id="j-caption"><b></b><span></span></div>
+    <section id="j-controls">
+      <label>Route <select id="j-route"></select></label>
+      <label>Look <select id="j-look"></select></label>
+      <label>Light <select id="j-light">
+        <option value="1,1">Day</option>
+        <option value="0,0">Night</option>
+        <option value="1,0">Into the night</option>
+        <option value="0,1">Into the morning</option>
+      </select></label>
+      <label>Aboard <input id="j-aboard" type="number" min="0" max="40" value="9"></label>
+      <label><input id="j-you" type="checkbox" checked> You fly</label>
+      <label><input id="j-card" type="checkbox"> A card is open</label>
+      <label class="scrub"><button id="j-play">Pause</button><input id="j-at" type="range" min="0" max="1000" value="0" aria-label="How far into the flight"></label>
+    </section>
+  </div>
+  <pre id="fatal" hidden></pre>
+  <script>
+    function fatal(message, file, line, column) {
+      const box = document.getElementById("fatal");
+      box.hidden = false;
+      // A script that does not parse has no stack, and WebKit's stacks leave the message out:
+      // the box says what went wrong and, where the browser knows it, in which file and line.
+      const where = file && file !== "undefined" ? `${String(file).replace(location.origin, "")}${line ? `:${line}${column ? `:${column}` : ""}` : ""}` : "";
+      box.textContent = where && !String(message).includes(where) ? `${message}\n    at ${where}` : message;
+      box.onclick = () => { box.hidden = true; };
+    }
+    { // (in a block: a name of this script's own is not one of the page's)
+      const withStack = (message, stack) => (!stack ? message : message && !stack.includes(message) ? `${message}\n${stack}` : stack);
+      // Only what is the page's own. A browser may run scripts of its own in a page, and one
+      // that fails there is the browser's to put right: Orion 1.1.4 runs one for its reader
+      // that does not parse, in every page, and says it is the page itself, at the script's
+      // own line. So a script of the page's is one with a file of this server's to its name:
+      // not none, not another's, and not the page (the page's own lines of script are these).
+      const own = (ev) => !ev.message || (String(ev.filename ?? "").startsWith(`${location.origin}/`) && ev.filename.split(/[?#]/)[0] !== location.origin + location.pathname);
+      addEventListener("error", (ev) => own(ev) && fatal(withStack(ev.message, ev.error?.stack) || `${ev.target?.src || ev.target?.href || "A script"} failed to load`, ev.filename, ev.lineno, ev.colno), true);
+      addEventListener("unhandledrejection", (ev) => fatal(withStack(String(ev.reason), ev.reason?.stack), ev.reason?.sourceURL, ev.reason?.line, ev.reason?.column));
+    }
+  </script>
+  <script type="module" src="/journey/page.js"></script>
+</body>
+</html>

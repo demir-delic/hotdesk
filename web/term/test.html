@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Terminal view</title>
+  <style>
+    body { margin: 0; font: 13px/1.4 system-ui, sans-serif; background: #e9ebef; color: #1d2430; }
+    header { padding: 8px 12px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    header code { background: #fff; padding: 1px 5px; border-radius: 4px; }
+    #stage { margin: 0 12px 12px; width: 820px; height: 540px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); resize: both; }
+    #out { margin: 0 12px 12px; white-space: pre-wrap; font: 11px ui-monospace, Menlo, monospace; max-height: 140px; overflow: auto; }
+  </style>
+</head>
+<body>
+  <!--
+    A page for working on the terminal view by itself.
+      /term/test.html?id=t9            a live terminal through /ws/term
+      /term/test.html?replay=<url>     a recorded attach stream: { cols, rows, chunks: [{ at, b64 }] }
+      /term/test.html                  a few lines written straight into the engine
+    Add &dark=1 for the dark theme, &w= and &h= for the size of the box, &speed=0 to replay at once.
+  -->
+  <header>
+    <b>Terminal view</b>
+    <span id="what"></span>
+    <span id="state"></span>
+  </header>
+  <div id="stage"></div>
+  <pre id="out"></pre>
+  <script type="module">
+    import { openTerminal } from "/term/session.js";
+    import { TerminalView, loadLook } from "/term/view.js";
+
+    const params = new URLSearchParams(location.search);
+    const stage = document.getElementById("stage");
+    if (params.get("w")) stage.style.width = `${params.get("w")}px`;
+    if (params.get("h")) stage.style.height = `${params.get("h")}px`;
+    const log = (line) => { document.getElementById("out").textContent += `${line}\n`; };
+    const show = (bytes) => JSON.stringify(String.fromCharCode(...bytes));
+    const look = params.has("dark") ? await loadLook(params.get("dark") === "1") : undefined;
+
+    if (params.get("id")) {
+      document.getElementById("what").textContent = `live: ${params.get("id")}`;
+      const term = await openTerminal(stage, params.get("id"), { look, notice: log, observe: params.has("observe") });
+      term.onState = (s) => { document.getElementById("state").textContent = JSON.stringify(s); };
+      term.focus();
+      window.term = term;
+    } else {
+      // No server behind it: what would be sent is listed under the terminal instead.
+      window.sent = [];
+      const view = await TerminalView.create(stage, {
+        input: (bytes) => { window.sent.push(show(bytes)); log(`input ${show(bytes)}`); },
+        reply: (bytes) => log(`reply ${show(bytes)}`),
+        resize: (cols, rows) => log(`resize ${cols}x${rows}`),
+        focus: (on) => log(`focus ${on}`),
+        notice: log,
+      }, { look });
+      window.view = view;
+      const replay = params.get("replay");
+      if (replay) {
+        const rec = await (await fetch(replay)).json();
+        document.getElementById("what").textContent = `replay: ${replay} (${rec.cols}x${rec.rows})`;
+        view.setSize(rec.cols, rec.rows);
+        const speed = Number(params.get("speed") ?? 1);
+        let last = 0;
+        for (const chunk of rec.chunks) {
+          if (speed > 0) await new Promise((done) => setTimeout(done, Math.min(400, (chunk.at - last) / speed)));
+          last = chunk.at;
+          view.write(Uint8Array.from(atob(chunk.b64), (c) => c.charCodeAt(0)));
+        }
+      } else {
+        document.getElementById("what").textContent = "sample";
+        const e = "\x1b";
+        view.write(new TextEncoder().encode([
+          `${e}[1mbold${e}[0m ${e}[2mdim${e}[0m ${e}[3mitalic${e}[0m ${e}[4munderline${e}[0m ${e}[4:3mcurly${e}[0m ${e}[9mstrike${e}[0m ${e}[7minverse${e}[0m`,
+          [0, 1, 2, 3, 4, 5, 6, 7].map((i) => `${e}[3${i}m c${i} ${e}[9${i}m b${i} ${e}[4${i};30m bg ${e}[0m`).join(""),
+          "┌──┬──┐ ╭──╮ ┏━━┓ ▁▂▃▄▅▆▇█ ░▒▓ ▐▛███▜▌",
+          "│  │  │ │  │ ┃  ┃ ⏺ ✻ ❯ ⏵⏵ ◐ ✓ → 日本語 👍 é ü",
+          "└──┴──┘ ╰──╯ ┗━━┛ https://example.org/plain?x=1",
+          "",
+        ].join("\r\n")));
+      }
+      view.focus();
+      window.done = true;
+    }
+  </script>
+</body>
+</html>

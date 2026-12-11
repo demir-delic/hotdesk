@@ -1,0 +1,44 @@
+{
+  "name": "hotdesk",
+  "description": "A real-time 3D office for Herdr. Every Claude Code session is a person at a desk, with a live, performant Ghostty terminal.",
+  "version": "0.1.1",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/demir-delic/hotdesk.git"
+  },
+  "keywords": [
+    "herdr",
+    "claude-code",
+    "terminal",
+    "threejs",
+    "office"
+  ],
+  "engines": {
+    "node": ">=26"
+  },
+  "type": "module",
+  "bin": {
+    "hotdesk": "tools/setup.mjs"
+  },
+  "files": [
+    "tools/setup.mjs",
+    ".node-version"
+  ],
+  "scripts": {
+    "setup": "node tools/setup.mjs",
+    "dev": "node --watch-path=server server/main.js",
+    "demo": "node --watch-path=server server/main.js --demo",
+    "check": "node tools/check/run.mjs",
+    "public": "node tools/public.mjs",
+    "commits": "node tools/commits.mjs",
+    "prepare": "node tools/commits.mjs --install",
+    "frames": "node tools/frames.mjs",
+    "place": "node tools/place.mjs",
+    "build:vt": "sh tools/build_vt.sh"
+  },
+  "dependencies": {
+    "three": "^0.187.0",
+    "ws": "^8.23.1"
+  }
+}

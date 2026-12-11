@@ -1,0 +1,13 @@
+node_modules/
+# floor plan and office photos: keep these out of any remote
+reference/
+# snapshots from before this was a git repository
+.backup/
+# add-ons: each a folder of its own, and no part of this repository (notes/addons.md)
+extras/
+# what is of one checkout and whoever works in it (CLAUDE.md, "Public and private")
+private/
+CLAUDE.local.md
+.DS_Store
+# what Hotdesk keeps on disk for itself: what every session had cost when the day began
+.hotdesk/

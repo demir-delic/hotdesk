@@ -1,0 +1,4 @@
+#!/bin/sh
+# Refuses a commit whose message is not a Conventional Commit (tools/commits.mjs has the form).
+# git runs this because `npm install` pointed core.hooksPath at this folder.
+exec node "$(git rev-parse --show-toplevel)/tools/commits.mjs" --message "$1"

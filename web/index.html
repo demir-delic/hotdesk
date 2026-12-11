@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hotdesk</title>
+  <link rel="stylesheet" href="/style.css">
+  <!-- What add-ons bring (notes/addons.md): their colour sets, and what the modules below are
+       told of their places and colours. Both come from the server, and are empty without one. -->
+  <link rel="stylesheet" href="/addons.css">
+  <script src="/addons.js"></script>
+  <script src="/kept.js"></script>
+  <!-- Which colour set applies: the one remembered in this browser, else the one Hotdesk opens in.
+       Nothing is drawn before it has run, so that the page does not show another set first. -->
+  <script type="module" src="/tokens/theme.js" blocking="render"></script>
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <!-- The cloud Hotdesk opens under (main.js, `veil`). -->
+  <div id="cloud" hidden></div>
+  <!-- The picture as it was a moment ago, fading off the one that has taken its place: a journey's two changes of picture (web/ui/journey.js). -->
+  <canvas id="dissolve" hidden></canvas>
+  <!-- The office a journey goes to, as it will first be seen: it fades in over the flight, which flies on under it. -->
+  <canvas id="arrival" hidden></canvas>
+
+  <div id="labels">
+    <div id="me-tag" class="tag me"><span class="name"><span class="who">You</span></span></div>
+    <!-- the selected thing when it is not a person: a shell on a desk, the rack, a remote agent -->
+    <div id="spot-tag" class="tag selected" style="display: none"><span class="name"><span class="who"></span></span></div>
+  </div>
+
+  <header id="top">
+    <div class="place">
+      <!-- Where the office is (web/ui/place.js fills it in): the list of places hangs under it. -->
+      <button id="place-open" aria-haspopup="menu" aria-expanded="false" aria-controls="places"><b id="place-title">Office</b><span id="place-where"></span><i class="fold"></i></button>
+      <span id="date"></span>
+      <span id="clock"></span>
+      <!-- the time of day where the office is, when that is not the computer's -->
+      <span id="there" hidden></span>
+      <span id="weather" hidden></span>
+    </div>
+    <div class="counts">
+      <button class="count" id="count-blocked" data-state="blocked" title="Go to who needs you, longest waiting first (Space walks through them and the finished)"><i class="dot"></i><b>0</b><span>need you</span></button>
+      <button class="count" id="count-done" data-state="done" title="Go to who has finished, longest waiting first (Space walks through them and those who need you)"><i class="dot"></i><b>0</b><span>finished</span></button>
+      <button class="count" id="count-working" data-state="working" title="Go to who is working"><i class="dot"></i><b>0</b><span>working</span></button>
+      <button class="count" id="count-idle" data-state="idle" title="Go to who is idle"><i class="dot"></i><b>0</b><span>idle</span></button>
+      <button id="hire-open" title="Hire someone: start a new agent" aria-label="Hire someone">+</button>
+    </div>
+    <!-- What the day has cost, by Claude Code's own estimate, and how much of each limit is used where Claude Code says one:
+         the five-hour, the seven-day, a gateway's spend limit (web/ui/roster.js, Bill). Who cost what hangs under it.
+         Not there until a session says what it cost. -->
+    <button id="bill-open" aria-haspopup="dialog" aria-expanded="false" aria-controls="bill" hidden>
+      <b id="bill-sum"></b><span id="bill-word"></span>
+      <span id="bill-meters" hidden><i class="meter" id="bill-fiveHour" hidden><b></b></i><i class="meter" id="bill-sevenDay" hidden><b></b></i><i class="meter" id="bill-spend" hidden><b></b></i></span>
+    </button>
+    <div class="views">
+      <span id="core" hidden></span>
+      <button id="sound" aria-label="Sound">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/>
+          <path d="M10 21a2.2 2.2 0 0 0 4 0"/>
+          <path class="slash" d="M4 3.5l16 17"/>
+        </svg>
+      </button>
+      <!-- A notice from the system when someone needs you or has finished while Hotdesk is not in front (web/ui/notify.js). -->
+      <button id="notices" aria-label="Notices" hidden>
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2.8" y="6.5" width="18.4" height="11.5" rx="2.6"/>
+          <path d="M6.8 10.6h4.6M6.8 13.9h9"/>
+          <path class="slash" d="M4 3.5l16 17"/>
+        </svg>
+      </button>
+      <button id="colours" aria-label="Colours">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="8.5"/>
+          <path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>
+        </svg>
+      </button>
+      <span class="turn">
+        <button id="turn-left" title="Turn the view left (Q)" aria-label="Turn left">↺</button>
+        <button id="compass" title="North up (N)" aria-label="North up">
+          <svg id="needle" viewBox="-12 -12 24 24" width="22" height="22" aria-hidden="true">
+            <circle r="10.5" fill="none" stroke="currentColor" stroke-opacity="0.25" stroke-width="1.2"/>
+            <path class="north" d="M0 -9.5 L3.6 0 L-3.6 0 Z"/>
+            <path d="M0 9.5 L3.6 0 L-3.6 0 Z" fill="currentColor" fill-opacity="0.35"/>
+          </svg>
+        </button>
+        <button id="turn-right" title="Turn the view right (E)" aria-label="Turn right">↻</button>
+      </span>
+      <button id="view-team" title="Team area (1)">Team</button>
+      <button id="view-floor" title="Whole floor (2)">Floor</button>
+      <a id="view-looks" href="/lineup.html" title="Choose how the people look (L tries the next one here)">Looks</a>
+    </div>
+  </header>
+
+  <nav id="rosterbox">
+    <!-- only in a narrow window, where the list would otherwise cover the office -->
+    <button id="roster-fold" aria-expanded="true"><span id="roster-sum"></span><i class="fold"></i></button>
+    <div id="roster"></div>
+    <p id="empty" hidden>Nobody in today. Hire someone with the + above, or start an agent in Herdr, and they will take the lift up.</p>
+    <!-- The keys that work right now: Hotdesk's own, or, while a terminal has the keyboard,
+         the few that still reach Hotdesk (those lines are filled from web/ui/keymap.js). Two
+         lines either way: the plate must not change height when the keyboard changes hands, or
+         the list above it would move under the pointer in the middle of a click. -->
+    <div id="keys">
+      <p class="office"><kbd>Tab</kbd> next · <kbd>Space</kbd> who needs you · <span id="keys-pick"></span> · <kbd>Esc</kbd> close · <kbd>?</kbd> keys</p>
+      <p class="office">click to type · <kbd>⌥</kbd> click to follow · <kbd>Q</kbd> <kbd>E</kbd> turn · <kbd>P</kbd> places · <span id="keys-palette"></span></p>
+      <p class="typing" id="keys-typing"></p>
+      <p class="typing" id="keys-typing-2"></p>
+    </div>
+  </nav>
+
+  <!-- Who the camera is following while no card is open (Option+click on a person, or the eye in the list). -->
+  <div id="following" hidden>
+    <button id="following-who" title="Open their terminal">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M1.5 12s3.8-6.5 10.5-6.5S22.5 12 22.5 12s-3.8 6.5-10.5 6.5S1.5 12 1.5 12z M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6z"/>
+      </svg>
+      <span>Following</span> <b id="following-name"></b>
+    </button>
+    <button id="following-stop" title="Stop following (Esc, F, or pan away)" aria-label="Stop following">×</button>
+  </div>
+
+  <!-- A journey in the air: the route, and the way to cut the flight short. -->
+  <div id="journey" hidden>
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M21.5 3 2.5 10.5l7 2.5 2.5 7z M9.5 13 21.5 3"/>
+    </svg>
+    <b id="journey-route"></b>
+    <span id="journey-detail"></span>
+    <button id="journey-skip" title="Skip the flight (Esc, or a click on the picture)">Skip</button>
+  </div>
+
+  <aside id="card" hidden>
+    <!-- The card's left edge: dragged, it makes the terminal wider or narrower; a double click gives the usual width back (web/ui/cardsize.js). -->
+    <div id="card-edge" role="separator" aria-orientation="vertical" aria-label="The width of the terminal" title="Drag to make the terminal wider or narrower. Double click for the usual width."></div>
+    <header>
+      <i class="dot" id="card-dot"></i>
+      <b id="card-name"></b>
+      <code id="card-id"></code>
+      <span id="card-state"></span>
+      <span id="card-title"></span>
+      <button id="card-follow">Follow</button>
+      <button id="card-open" title="Show this terminal in the Herdr window">Open in Herdr</button>
+      <button id="card-close" title="Close (Esc, once the terminal has let go of the keyboard)">×</button>
+    </header>
+    <!-- The live terminal (web/term/): it is the card, everything else is trim. Nothing around it
+         may change height while it is open, or the terminal would change size with it. -->
+    <div id="card-body">
+      <div id="card-term"></div>
+      <p id="card-note" hidden></p>
+    </div>
+    <footer>
+      <!-- the choices of someone who is waiting; while they show, the facts beside them step aside -->
+      <div id="card-answers" hidden></div>
+      <!-- Where their terminal is in Herdr: its space and its tab. Each is the way to name it (web/ui/rename.js). -->
+      <span id="card-where"><button type="button" id="card-space" data-rename="space"></button><i id="card-slash">/</i><button type="button" id="card-tab" data-rename="tab"></button><span id="card-helper"></span></span>
+      <span id="card-desk"></span>
+      <span id="card-cwd"></span>
+      <!-- What the session has cost so far, by Claude Code's own estimate at list price: today's share, the model's time, lines. A click is the day's bill. -->
+      <button type="button" id="card-cost" hidden><b id="card-cost-sum"></b><span id="card-cost-list"></span><span id="card-cost-more"></span></button>
+      <span id="card-keys"></span>
+      <button id="card-dismiss" title="End this terminal (asks first)">Send home</button>
+    </footer>
+  </aside>
+
+  <div id="deskpop" hidden>
+    <b id="desk-id"></b>
+    <span id="desk-kind"></span>
+    <span id="desk-date"></span>
+    <hr>
+    <div class="slot">
+      <span id="desk-slot">AM</span><b id="desk-status"></b>
+      <button id="desk-open" title="Open their terminal" hidden>Open</button>
+      <button id="desk-hire" title="Start a new agent" hidden>Hire</button>
+      <button id="desk-book" title="Make this your own desk" hidden>Book</button>
+    </div>
+    <div id="desk-gear"></div>
+    <form id="desk-note" autocomplete="off" hidden>
+      <p id="note-waiting" hidden><span id="note-waiting-text"></span><button type="button" id="note-withdraw">Take it back</button></p>
+      <textarea id="note-text" rows="2" aria-label="Note"></textarea>
+      <p id="note-error" hidden></p>
+      <div class="send"><span id="note-hint"></span><button id="note-leave">Leave note</button></div>
+    </form>
+  </div>
+
+  <!-- The places the office can be in: the one it is in is marked, and choosing another is a journey there. -->
+  <div id="places" role="menu" aria-label="Where the office is" hidden></div>
+
+  <!-- The menu on a right click (web/ui/menu.js): what can be done with whoever or whatever was clicked. Its keys are its own. -->
+  <div id="menu" role="menu" data-keys="own" tabindex="-1" hidden></div>
+
+  <!-- A peek (web/ui/peek.js): somebody's last lines without selecting them. Under the pointer it takes no clicks;
+       pinned (class "pinned") it can be scrolled and selected in, and its keys are its own. -->
+  <div id="peek" role="dialog" aria-labelledby="peek-name" data-keys="own" hidden>
+    <header>
+      <i class="dot" id="peek-dot"></i><b id="peek-name"></b><span id="peek-state"></span>
+      <button type="button" id="peek-close" title="Close (Esc)" aria-label="Close">×</button>
+      <span id="peek-where"></span>
+      <span id="peek-what"></span>
+    </header>
+    <div id="peek-body" tabindex="-1"></div>
+    <footer><span id="peek-caption"></span><span id="peek-hint"></span><button type="button" id="peek-open" hidden>Open their terminal</button></footer>
+  </div>
+
+  <!-- Who cost what today, and the two limits (web/ui/roster.js, Bill): it hangs under the sum in the top bar. -->
+  <div id="bill" role="dialog" aria-labelledby="bill-title" data-keys="own" tabindex="-1" hidden>
+    <header><b id="bill-title">Today</b><span id="bill-total"></span></header>
+    <div id="bill-rows"></div>
+    <div id="bill-limits"></div>
+    <p id="bill-note"></p>
+  </div>
+
+  <!-- The picker over the roster (⌘P, web/ui/picker.js): type to filter, Enter opens their terminal.
+       With ">" typed first it is the command palette (⇧⌘P): what Hotdesk can do, by name (web/ui/commands.js). -->
+  <div id="picker" role="dialog" aria-label="Go to someone" hidden>
+    <input id="picker-text" type="text" placeholder="Go to… a name, a space, a folder, what they are doing, another place" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="Find someone" aria-controls="picker-list">
+    <div id="picker-list" role="listbox"></div>
+    <p id="picker-none" hidden>Nobody, nothing and nowhere by that name.</p>
+    <p id="picker-keys">
+      <span id="picker-keys-people"><kbd>↑</kbd> <kbd>↓</kbd> choose · <kbd>↵</kbd> open their terminal · <kbd>⌥↵</kbd> only follow · <kbd>&gt;</kbd> what Hotdesk can do · <kbd>Esc</kbd> close</span>
+      <span id="picker-keys-commands" hidden><kbd>↑</kbd> <kbd>↓</kbd> choose · <kbd>↵</kbd> do it · without the <kbd>&gt;</kbd> go to someone · <kbd>Esc</kbd> close</span>
+    </p>
+  </div>
+
+  <!-- A name for the tab or the space of whoever is selected, as F2 and Shift+F2 give one in Herdr (web/ui/rename.js). -->
+  <form id="rename" data-keys="own" autocomplete="off" hidden>
+    <header><b id="rename-title"></b><button type="button" id="rename-close" title="Close (Esc)" aria-label="Close">×</button></header>
+    <input id="rename-name" type="text" spellcheck="false" autocapitalize="off" autocorrect="off" aria-labelledby="rename-title" aria-describedby="rename-hint">
+    <p id="rename-hint"></p>
+    <p id="rename-error" hidden></p>
+    <footer><button id="rename-go">Name it</button></footer>
+  </form>
+
+  <form id="hire" autocomplete="off" hidden>
+    <header><b>Hire someone</b><button type="button" id="hire-close" title="Close (Esc)" aria-label="Close">×</button></header>
+    <p id="hire-about"></p>
+    <label for="hire-folder">Folder</label>
+    <!-- Typing a path finds the folders that begin so, as a shell's Tab does (web/ui/folders.js); they hang under the field. -->
+    <div class="combo">
+      <input id="hire-folder" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="hire-found" placeholder="~/source/…" spellcheck="false" autocapitalize="off" autocorrect="off">
+      <div id="hire-found" role="listbox" aria-label="Folders" hidden></div>
+    </div>
+    <div id="hire-recent"></div>
+    <label for="hire-prompt">First prompt <i>optional</i></label>
+    <textarea id="hire-prompt" rows="3" placeholder="What should they start on?"></textarea>
+    <p id="hire-error" hidden></p>
+    <footer><button id="hire-go">Hire</button></footer>
+  </form>
+
+  <dialog id="confirm">
+    <b id="confirm-title"></b>
+    <p id="confirm-what"></p>
+    <ul id="confirm-lost"></ul>
+    <p id="confirm-kept">Not lost: Claude Code keeps the conversation (<code>claude --resume</code> in that folder picks it up again), and the files they changed stay as they are.</p>
+    <p id="confirm-error" hidden></p>
+    <footer><button id="confirm-no">Keep them</button><button id="confirm-yes">Send home</button></footer>
+  </dialog>
+
+  <!-- Every key there is (web/ui/keysheet.js, which fills it): "?" shows it and takes it away. -->
+  <dialog id="keysheet" aria-labelledby="keysheet-title">
+    <header><b id="keysheet-title">Keys</b><button id="keysheet-close" aria-label="Close"><kbd>Esc</kbd></button></header>
+    <div id="keysheet-keys"></div>
+  </dialog>
+
+  <!-- How the frames are coming right now (web/ui/meter.js, which fills it): ⇧F shows it and takes it away. -->
+  <div id="meter" hidden></div>
+
+  <div id="toast" hidden></div>
+  <pre id="fatal" hidden></pre>
+  <script>
+    // Show anything that goes wrong on the page itself, rather than leaving a blank view.
+    function fatal(message, file, line, column) {
+      const box = document.getElementById("fatal");
+      box.hidden = false;
+      // A script that does not parse has no stack, and WebKit's stacks leave the message out:
+      // the box says what went wrong and, where the browser knows it, in which file and line.
+      const where = file && file !== "undefined" ? `${String(file).replace(location.origin, "")}${line ? `:${line}${column ? `:${column}` : ""}` : ""}` : "";
+      box.textContent = where && !String(message).includes(where) ? `${message}\n    at ${where}` : message;
+      box.title = "Click to dismiss";
+      box.onclick = () => { box.hidden = true; };
+    }
+    { // (in a block: a name of this script's own is not one of the page's)
+      const withStack = (message, stack) => (!stack ? message : message && !stack.includes(message) ? `${message}\n${stack}` : stack);
+      // Only what is the page's own. A browser may run scripts of its own in a page, and one
+      // that fails there is the browser's to put right: Orion 1.1.4 runs one for its reader
+      // that does not parse, in every page, and says it is the page itself, at the script's
+      // own line. So a script of the page's is one with a file of this server's to its name:
+      // not none, not another's, and not the page (the page's own lines of script are these).
+      const own = (ev) => !ev.message || (String(ev.filename ?? "").startsWith(`${location.origin}/`) && ev.filename.split(/[?#]/)[0] !== location.origin + location.pathname);
+      addEventListener("error", (ev) => own(ev) && fatal(withStack(ev.message, ev.error?.stack) || `${ev.target?.src || ev.target?.href || "A script"} failed to load`, ev.filename, ev.lineno, ev.colno), true);
+      addEventListener("unhandledrejection", (ev) => fatal(withStack(String(ev.reason), ev.reason?.stack), ev.reason?.sourceURL, ev.reason?.line, ev.reason?.column));
+    }
+  </script>
+  <script type="module" src="/main.js"></script>
+</body>
+</html>

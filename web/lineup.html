@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hotdesk: looks</title>
+  <link rel="stylesheet" href="/style.css">
+  <!-- what add-ons bring, and the colour set chosen in Hotdesk (web/tokens/theme.js), apply here too -->
+  <link rel="stylesheet" href="/addons.css">
+  <script src="/addons.js"></script>
+  <script src="/kept.js"></script>
+  <script type="module" src="/tokens/theme.js" blocking="render"></script>
+  <style>
+    html, body { background: #e6eaee; }
+    #intro {
+      position: fixed; top: 10px; left: 12px; right: 12px; padding: 8px 14px; border-radius: var(--r-panel); display: flex; gap: 12px; align-items: baseline;
+      background: var(--glass); box-shadow: var(--shadow); flex-wrap: wrap;
+    }
+    #intro h1 { margin: 0; font-size: 15px; }
+    #intro p { margin: 0; color: var(--muted); flex: 1; min-width: 280px; }
+    #intro a { color: var(--accent); font-weight: 600; text-decoration: none; white-space: nowrap; }
+    #cards { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+    .look {
+      position: absolute; left: 0; top: 0; width: 300px; padding: 7px 10px 8px 12px; border-radius: var(--r-panel); pointer-events: auto;
+      background: color-mix(in srgb, var(--paper) 95%, transparent); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 3px;
+      border: 2px solid transparent; z-index: 1;
+    }
+    .look.chosen { border-color: var(--accent); }
+    .look div { display: flex; align-items: center; gap: 8px; }
+    .look b { font-size: 15px; flex: 1; }
+    .look b small { font-weight: 400; color: var(--muted); margin-left: 6px; font-size: 11.5px; }
+    .look span { color: var(--muted); font-size: 12px; line-height: 1.3; }
+    .look button { border: 0; border-radius: var(--r-button); padding: 4px 10px; background: var(--ink); color: var(--paper); font-weight: 600; white-space: nowrap; }
+    .look.chosen button { background: var(--accent); color: var(--on-accent); cursor: default; }
+    .who {
+      position: absolute; left: 0; top: 0; padding: 0 6px; border-radius: var(--r-button); font: 600 11px/16px inherit; font-style: normal; white-space: nowrap;
+      background: color-mix(in srgb, var(--paper) 86%, transparent); color: var(--ink);
+    }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div id="cards"></div>
+  <section id="intro">
+    <h1>How should the people look?</h1>
+    <p>Six looks on one skeleton, so every pose and status works with each. On every stand: finished and waving,
+      walking, a helper waiting with a form (smaller, in a vest), working at a desk; each face fits its name. Drag to
+      turn, scroll to zoom, 1 to 6 to choose.</p>
+    <a href="/">Back to Hotdesk</a>
+  </section>
+  <pre id="fatal" hidden></pre>
+  <script>
+    function fatal(message, file, line, column) {
+      const box = document.getElementById("fatal");
+      box.hidden = false;
+      // A script that does not parse has no stack, and WebKit's stacks leave the message out:
+      // the box says what went wrong and, where the browser knows it, in which file and line.
+      const where = file && file !== "undefined" ? `${String(file).replace(location.origin, "")}${line ? `:${line}${column ? `:${column}` : ""}` : ""}` : "";
+      box.textContent = where && !String(message).includes(where) ? `${message}\n    at ${where}` : message;
+      box.onclick = () => { box.hidden = true; };
+    }
+    { // (in a block: a name of this script's own is not one of the page's)
+      const withStack = (message, stack) => (!stack ? message : message && !stack.includes(message) ? `${message}\n${stack}` : stack);
+      // Only what is the page's own. A browser may run scripts of its own in a page, and one
+      // that fails there is the browser's to put right: Orion 1.1.4 runs one for its reader
+      // that does not parse, in every page, and says it is the page itself, at the script's
+      // own line. So a script of the page's is one with a file of this server's to its name:
+      // not none, not another's, and not the page (the page's own lines of script are these).
+      const own = (ev) => !ev.message || (String(ev.filename ?? "").startsWith(`${location.origin}/`) && ev.filename.split(/[?#]/)[0] !== location.origin + location.pathname);
+      addEventListener("error", (ev) => own(ev) && fatal(withStack(ev.message, ev.error?.stack) || `${ev.target?.src || ev.target?.href || "A script"} failed to load`, ev.filename, ev.lineno, ev.colno), true);
+      addEventListener("unhandledrejection", (ev) => fatal(withStack(String(ev.reason), ev.reason?.stack), ev.reason?.sourceURL, ev.reason?.line, ev.reason?.column));
+    }
+  </script>
+  <script type="module" src="/lineup.js"></script>
+</body>
+</html>

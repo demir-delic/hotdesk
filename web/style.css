@@ -1,0 +1,853 @@
+/* Hotdesk's own properties: every colour, radius, shadow and font below goes through one of
+   these. Their values are a colour set. "Classic" is Hotdesk's own and is given here; an
+   add-on may bring others, each a stylesheet that gives every property anew under
+   :root[data-colours="<name>"] (notes/addons.md). Which set applies is the attribute
+   data-colours on <html>, set by web/tokens/theme.js (the switch is in the top bar). */
+:root {
+  /* The people's status colours: the same in every set, as on their rings and dots (they exist
+     a second time in web/people/figure.js, STATUS_COLOR). */
+  --working: #3b82f6;
+  --blocked: #f59e0b;
+  --done: #22c55e;
+  --idle: #9aa3ad;
+  --error: #ef4444;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  /* made of the set's own */
+  --glass: color-mix(in srgb, var(--paper) 92%, transparent); /* a panel the office shows through. Nothing here blurs what is behind it: over a picture that changes with every frame, a blur is worked out anew for every panel and every name tag in every frame (Safari). */
+  font: 13px/1.4 var(--font);
+  color: var(--ink);
+}
+
+/* --- Classic ------------------------------------------------------------------------------- */
+:root {
+  /* words and surfaces */
+  --ink: #1d2430;
+  --muted: #5d6675;
+  --line: #e4e7ec;
+  --paper: #ffffff;
+  --field: #fff; /* a control on paper: a button, a text field */
+  --field-hover: #f3f5f8;
+  --hover: #eef1f5; /* a button without a border, in a bar, under the pointer */
+  --chip: #eceef4; /* a small label: "+2", "AM" */
+  --key: rgba(15, 23, 42, 0.08); /* a key cap */
+  --key-line: rgba(15, 23, 42, 0.1);
+  --plate: #141a26; /* the dark plate under a name tag, the keys and a toast; always seen through */
+  --on-plate: #fff;
+  --backdrop: #0c1322; /* behind the scene, before it is drawn */
+  --veil: rgba(12, 19, 34, 0.45); /* over the office, behind a question that has to be answered first */
+  /* what is chosen, and what does something */
+  --accent: #3b82f6;
+  --on-accent: #fff;
+  --focus: #3b82f6;
+  --tint: rgba(59, 130, 246, 0.07); /* a row under the pointer */
+  --tint-strong: rgba(59, 130, 246, 0.14); /* the row that is chosen */
+  --working-ink: #1d4ed8; /* a status in words, on paper (the card's) */
+  --done-ink: #15803d;
+  /* someone asking */
+  --ask: #fff8e8;
+  --ask-line: #f1d9a8;
+  --ask-hover: #ffefc7;
+  --ask-ink: #92400e;
+  --warn-ink: #b45309;
+  --notice: #fff4e0; /* a notice lying on the terminal (the card's) */
+  /* what went wrong, and what cannot be undone */
+  --danger: #b91c1c;
+  --danger-pale: #fef2f2; /* "Send home" under the pointer */
+  --danger-line: #fecaca;
+  --fatal: #7f1d1d;
+  /* a sticky note */
+  --note: #fde047;
+  --note-pale: #fef9c3;
+  --note-ink: #854d0e;
+  /* one of a kind */
+  --machine: #e0e7ff; /* the label of another computer */
+  --machine-ink: #3730a3;
+  --book: #4caf50; /* "Book", green as in the booking tool */
+  --north: #e23b40; /* the compass needle */
+  /* shape */
+  --r-key: 4px;
+  --r-answer: 7px; /* a choice in a bubble */
+  --r-button: 8px; /* a button in a bar */
+  --r-control: 9px; /* a button or a field in a panel */
+  --r-plate: 10px;
+  --r-bubble: 11px;
+  --r-panel: 12px; /* the top bar, the roster */
+  --r-card: 14px; /* the card, the picker */
+  --r-dialog: 16px; /* what floats: a popover, a form, a question */
+  --r-pill: 999px;
+  --shadow: 0 6px 24px rgba(15, 23, 42, 0.16), 0 1px 3px rgba(15, 23, 42, 0.12);
+  --shadow-small: 0 1px 4px rgba(15, 23, 42, 0.18); /* a notice lying on the terminal */
+  /* letters */
+  --font: "Inter", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--backdrop); }
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+kbd {
+  font: 11px var(--mono); padding: 1px 5px; border-radius: var(--r-key);
+  background: var(--key); border: 1px solid var(--key-line);
+}
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--idle); flex: none; }
+[data-state="working"] > .dot { background: var(--working); }
+[data-state="blocked"] > .dot { background: var(--blocked); }
+[data-state="done"] > .dot { background: var(--done); }
+
+/* --- tags over people ------------------------------------------------------------- */
+#labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.tag {
+  position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  will-change: transform; padding-bottom: 6px;
+}
+.tag .name {
+  pointer-events: auto; display: flex; align-items: center; gap: 5px; border: 0; padding: 2px 8px 2px 6px; border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--plate) 86%, transparent); color: var(--on-plate); font-size: 11.5px; white-space: nowrap;
+}
+.tag .name .dot { width: 8px; height: 8px; }
+.tag .sub { opacity: 0.66; max-width: 170px; overflow: hidden; text-overflow: ellipsis; } /* a helper's task can be a whole sentence */
+.tag .sub:empty, .tag.short .sub { display: none; } /* short: no room for the second part beside the neighbours (hud.js) */
+.tag.selected .name { background: var(--paper); color: var(--ink); box-shadow: 0 0 0 2px var(--accent), var(--shadow); }
+.tag.watched .name { box-shadow: 0 0 0 2px var(--on-plate); } /* followed with no card open (the chip under the top bar says who) */
+/* A helper (called in by an agent, or one of Claude Code's own sub-agents) is told from a Claude Code of its own at a glance:
+   a smaller, paler label with squarer corners, whose second part says whose helper it is ("for Klaus"). */
+.tag.helper { gap: 3px; }
+.tag.helper .name { font-size: 10.5px; padding: 1px 6px 1px 5px; gap: 5px; border-radius: var(--r-key); background: color-mix(in srgb, var(--plate) 60%, transparent); }
+.tag.helper .name .dot { width: 6px; height: 6px; }
+.tag.helper .sub { opacity: 0.8; }
+.tag.helper.selected .name { background: var(--paper); }
+/* The tool a helper is in right now, between its name and whose it is: it stays when there is no room for the second part. */
+.tag .tool { font: 10px/1.35 var(--mono); padding: 0 4px; border-radius: var(--r-key); background: color-mix(in srgb, var(--on-plate) 20%, transparent); max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+.tag .tool:empty { display: none; }
+.tag.selected .tool { background: var(--chip); }
+.tag.me .name { background: color-mix(in srgb, var(--paper) 90%, transparent); color: var(--ink); font-weight: 600; padding: 2px 9px; }
+.bubble {
+  position: relative; max-width: 250px; padding: 6px 10px; border-radius: var(--r-bubble); background: var(--paper); box-shadow: var(--shadow);
+  font-size: 12px; line-height: 1.3; border-left: 3px solid var(--idle);
+}
+.bubble > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bubble.loud > span { -webkit-line-clamp: 4; } /* something told to those who stand round: all of it */
+.bubble[hidden] { display: none; }
+.bubble.quiet { visibility: hidden; }
+/* answer buttons in the bubble of someone who is waiting: a permission is one click from the overview */
+.bubble .answers { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; cursor: default; }
+.bubble .answers button {
+  display: flex; gap: 7px; align-items: baseline; text-align: left; min-width: 0; border: 1px solid var(--ask-line); background: var(--field); border-radius: var(--r-answer);
+  padding: 3px 8px 3px 5px; font-size: 11.5px; font-weight: 500;
+}
+.bubble .answers button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bubble .answers button.first { border-color: var(--blocked); }
+.bubble .answers button.no { border-color: var(--line); color: var(--muted); }
+/* a "No" the cursor is on (the trust dialog's "No, exit") is still the one Enter gives */
+.bubble .answers button.first.no { border-color: var(--blocked); color: var(--ink); }
+.bubble .answers button:hover:not(:disabled) { background: var(--ask-hover); border-color: var(--blocked); color: var(--ink); }
+.bubble .answers button:disabled { opacity: 0.5; cursor: default; }
+.bubble .answers kbd { font-size: 10px; padding: 0 4px; background: var(--ask); }
+.bubble .answers .more { color: var(--muted); font-weight: 400; font-size: 11px; }
+.bubble .oops { margin: 5px 0 0; color: var(--danger); font-weight: 600; font-size: 11.5px; }
+/* nowhere to put the buttons (too many waiting for the window): only the first line, which still opens their terminal */
+.bubble.folded { height: 27px; overflow: hidden; }
+.bubble.folded > span { display: block; white-space: nowrap; text-overflow: ellipsis; }
+.bubble.folded .answers, .bubble.folded .oops { display: none; }
+/* a bubble with buttons is never hidden: it moves out of the way instead, and a line leads back to its owner */
+#leaders { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; } /* over the names of people at work, under the bubbles */
+#leaders line { stroke: var(--blocked); stroke-width: 2; stroke-linecap: round; }
+/* a note waiting on someone's desk, beside their name */
+.tag .name .memo, .row .memo i {
+  display: block; width: 9px; height: 10px; border-radius: 1.5px; background: var(--note); box-shadow: 0 0 0 1px color-mix(in srgb, var(--note-ink) 45%, transparent);
+  transform: rotate(-7deg); flex: none;
+}
+.tag .name .memo[hidden] { display: none; }
+.bubble.working { border-left-color: var(--working); color: var(--muted); }
+.bubble.blocked { border-left-color: var(--blocked); background: var(--ask); font-weight: 600; max-width: 290px; }
+.bubble.done { border-left-color: var(--done); font-weight: 600; }
+.bubble.error { border-left-color: var(--error); }
+.bubble.blocked, .bubble.done { pointer-events: auto; cursor: pointer; }
+.tag[data-state="blocked"], .tag[data-state="done"] { z-index: 2; }
+.tag.selected { z-index: 3; }
+.tag:hover { z-index: 4; }
+#spot-tag .name { pointer-events: none; }
+#labels.far .bubble.working, #labels.far .bubble.idle, #labels.far .sub, #labels.far .tool { display: none; }
+
+/* --- top bar ---------------------------------------------------------------------- */
+#top {
+  position: fixed; top: 12px; left: 12px; right: 12px; display: flex; align-items: center; gap: 12px; pointer-events: none;
+}
+#top > * {
+  pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: var(--r-panel);
+  background: var(--glass); box-shadow: var(--shadow);
+}
+#top .place span { color: var(--muted); }
+/* Where the office is: a button, and under it the list of places it can be taken to (web/ui/place.js). */
+#place-open {
+  display: flex; align-items: baseline; gap: 7px; border: 0; background: none; border-radius: var(--r-button);
+  padding: 3px 7px; margin: -3px -3px -3px -7px; white-space: nowrap; min-width: 0;
+}
+/* A place's name can be long and the bar has to stay in one line: where there is no room, the
+   building and floor give way first, then the name itself; everything else keeps its width. */
+#top .place { min-width: 0; }
+#top .place > span, #place-open .fold { flex: none; }
+#place-where { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#place-title { flex: 0 1 auto; min-width: 2.4em; overflow: hidden; text-overflow: ellipsis; }
+#place-open:hover, #place-open[aria-expanded="true"] { background: var(--hover); }
+#place-open:focus-visible, #places button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+#place-open .fold { align-self: center; width: 6px; height: 6px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); margin: -4px 2px 0 1px; }
+#place-open[aria-expanded="true"] .fold { transform: rotate(-135deg); margin-top: 3px; }
+#place-open:disabled { cursor: default; color: var(--muted); }
+#place-open:disabled:hover { background: none; }
+#place-open:disabled .fold, #place-where:empty { display: none; }
+#places {
+  position: fixed; z-index: 6; min-width: 320px; max-width: calc(100vw - 24px); padding: 5px; border-radius: var(--r-dialog);
+  background: var(--paper); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 1px;
+}
+#places[hidden] { display: none; }
+#places button {
+  display: grid; grid-template-columns: 14px auto minmax(0, 1fr) auto 14px; align-items: center; gap: 9px; width: 100%;
+  border: 0; background: none; border-radius: var(--r-control); padding: 8px 10px; text-align: left; white-space: nowrap;
+}
+#places button:hover, #places button:focus-visible { background: var(--tint-strong); }
+#places button .where { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+#places button .time { color: var(--muted); font-variant-numeric: tabular-nums; }
+#places button .mark, #places button .go { display: grid; place-items: center; height: 14px; }
+#places button .mark { color: var(--accent); }
+#places button .go { color: var(--muted); }
+#places button:hover .go, #places button:focus-visible .go { color: var(--accent); }
+#places .keys { margin: 4px 0 0; padding: 6px 10px 3px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+#top #clock { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; }
+#top #there { font-variant-numeric: tabular-nums; white-space: nowrap; }
+#top #weather { white-space: nowrap; }
+#top #weather[hidden], #top #there[hidden] { display: none; }
+#top .counts { gap: 4px; padding: 4px 6px; }
+/* each count is a button: it walks through the people in that state */
+.count { display: flex; align-items: center; gap: 5px; color: var(--muted); border: 0; background: none; border-radius: var(--r-button); padding: 3px 7px; white-space: nowrap; }
+.count:hover { background: var(--hover); }
+.count b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.count.zero { opacity: 0.45; }
+.count[data-state="blocked"]:not(.zero) { color: var(--ask-ink); font-weight: 600; }
+#hire-open {
+  border: 1px solid var(--line); background: var(--field); border-radius: var(--r-button); width: 26px; height: 26px; margin-left: 2px; padding: 0 0 2px;
+  font-size: 18px; line-height: 1; color: var(--muted);
+}
+#hire-open:hover { background: var(--field-hover); color: var(--ink); }
+/* What the day has cost, beside the counts, and under it how much of the five-hour and the seven-day limit is used: two thin bars (web/ui/roster.js, Bill). */
+/* It is the first thing in the bar to give way, before the place loses a letter: where the bar has too little room the word
+   beside the sum goes, then the bars, then the sum itself, and each is back when there is room again (roster.js says which
+   are gone: data-gone). */
+#top > #bill-open { flex: none; border: 0; gap: 6px; color: var(--muted); }
+#top > #bill-open[hidden], #top > #bill-open[data-gone~="all"], #bill-open[data-gone~="word"] #bill-word, #bill-open[data-gone~="meters"] #bill-meters { display: none; }
+#top > #bill-open:hover, #top > #bill-open[aria-expanded="true"] { background: var(--paper); color: var(--ink); }
+#bill-open:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+#bill-sum { color: var(--ink); font-variant-numeric: tabular-nums; }
+#bill-sum:empty, #bill-word:empty { display: none; }
+#bill-meters { display: flex; flex-direction: column; gap: 2px; }
+#bill-meters[hidden], .meter[hidden] { display: none; }
+.meter { display: block; width: 30px; height: 4px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--ink) 16%, transparent); overflow: hidden; }
+.meter b { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.meter[data-level="high"] b { background: var(--blocked); } /* four fifths gone */
+.meter[data-level="full"] b { background: var(--danger); } /* as good as all of it */
+#top .views { margin-left: auto; gap: 6px; }
+#top .views > #sound, #top .views > #notices, #top .views > #colours { display: grid; place-items: center; border: 0; background: none; padding: 3px 5px; color: var(--muted); }
+#top .views > #sound:hover, #top .views > #notices:hover, #top .views > #colours:hover { background: var(--hover); color: var(--ink); }
+:root[data-colour-sets="1"] #colours { display: none !important; } /* one colour set: nothing to switch to */
+#top .views > #notices[hidden] { display: none; } /* a browser that has no notices for a page */
+#sound .slash, #notices .slash { display: none; }
+#sound.off, #notices.off { opacity: 0.55; }
+#sound.off .slash, #notices.off .slash { display: inline; }
+#sound.waiting svg { opacity: 0.6; } /* on, but the browser has not let it make a sound yet */
+#top .views > button, #top .views > a {
+  border: 1px solid var(--line); background: var(--field); border-radius: var(--r-button); padding: 3px 10px; color: inherit; text-decoration: none;
+}
+#top .views > button:hover, #top .views > a:hover { background: var(--field-hover); }
+#top .turn { display: flex; align-items: center; gap: 2px; margin-right: 4px; }
+#top .turn button { border: 0; background: none; padding: 2px 5px; font-size: 17px; line-height: 1; color: var(--muted); border-radius: var(--r-button); }
+#top .turn button:hover { background: var(--hover); color: var(--ink); }
+#compass { display: grid; place-items: center; }
+#needle { display: block; }
+#needle .north { fill: var(--north); }
+#core { color: var(--muted); padding-right: 6px; }
+#core.warn { color: var(--warn-ink); font-weight: 600; }
+
+/* --- roster ----------------------------------------------------------------------- */
+#rosterbox { position: fixed; left: 12px; bottom: 12px; width: 416px; max-width: calc(100vw - 24px); pointer-events: none; }
+#roster {
+  pointer-events: auto; display: flex; flex-direction: column; max-height: 42vh; overflow-y: auto; border-radius: var(--r-panel);
+  background: var(--glass); box-shadow: var(--shadow);
+}
+#roster:empty { display: none; }
+/* groups by state, as in Herdr's sidebar ("Idle 1", "No agent 2"); a click folds one away */
+#roster .group {
+  display: flex; align-items: center; gap: 6px; flex: none; text-align: left; border: 0; background: none; padding: 7px 12px 3px;
+  font-size: 11.5px; color: var(--muted);
+}
+#roster .group b { font-weight: 500; opacity: 0.75; font-variant-numeric: tabular-nums; }
+#roster .group .fold { margin-left: auto; width: 6px; height: 6px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); opacity: 0; }
+#roster .group:hover .fold, #roster .group.folded .fold { opacity: 0.7; }
+#roster .group.folded { padding-bottom: 7px; }
+#roster .group.folded .fold { transform: rotate(-45deg); }
+#roster .group:not(:first-child) { border-top: 1px solid var(--line); }
+.row { display: flex; align-items: stretch; flex: none; }
+.row:hover { background: var(--tint); }
+.row.selected { background: var(--tint-strong); }
+.row .pick {
+  flex: 1; min-width: 0; display: grid; grid-template-columns: 9px fit-content(58%) minmax(0, 1fr) auto; align-items: center; gap: 8px;
+  text-align: left; border: 0; background: none; padding: 5px 4px 5px 12px;
+}
+.row .main { display: flex; gap: 6px; align-items: baseline; white-space: nowrap; min-width: 0; }
+.row .main b { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; } /* the name is never the part cut short */
+.row .space { color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.row .chip { flex: none; font-size: 11px; padding: 0 6px; border-radius: var(--r-pill); background: var(--chip); color: var(--muted); }
+.row .chip:empty { display: none; }
+.row .chip.machine { background: var(--machine); color: var(--machine-ink); }
+.row .detail { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row[data-state="blocked"] .detail, .row[data-state="error"] .detail { color: var(--ask-ink); font-weight: 600; }
+.row .since { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 12px; }
+/* a shell or a dev server: a square for a terminal where the people have a round dot */
+.row[data-state="none"] .dot { border-radius: 2px; background: none; box-shadow: inset 0 0 0 1.5px var(--idle); }
+.row[data-state="none"] .main b { font-weight: 500; }
+/* a helper: its name set lighter than a Claude Code's own, a smaller dot, and whose helper it is where the others have their space */
+.row.helper .main b { font-weight: 500; }
+.row.helper .dot { width: 7px; height: 7px; margin: 0 1px; }
+/* leave a note: shows on hover, and stays while one is waiting on their desk */
+.row .memo { flex: none; display: grid; place-items: center; width: 30px; border: 0; background: none; padding: 0 8px 0 0; opacity: 0; }
+.row .memo[hidden] { display: block; visibility: hidden; }
+.row:hover .memo, .row .memo:focus-visible { opacity: 0.45; }
+.row .memo i { background: var(--paper); box-shadow: 0 0 0 1px var(--muted); }
+.row .memo:hover { opacity: 1; }
+/* follow them around without opening their terminal: shows on hover, and stays lit while it is on */
+.row .eye { flex: none; display: grid; place-items: center; width: 24px; border: 0; background: none; padding: 0; color: var(--muted); opacity: 0; }
+.row .eye[hidden] { display: grid; visibility: hidden; }
+.row:hover .eye, .row .eye:focus-visible { opacity: 0.55; }
+.row .eye:hover { opacity: 1; color: var(--ink); }
+.row .eye.on { opacity: 1; color: var(--accent); }
+.row .memo.waiting { opacity: 1; }
+.row .memo.waiting i { background: var(--note); box-shadow: 0 0 0 1px color-mix(in srgb, var(--note-ink) 45%, transparent); }
+#empty {
+  pointer-events: auto; margin: 0; padding: 10px 12px; border-radius: var(--r-panel); background: var(--glass); box-shadow: var(--shadow);
+  color: var(--muted);
+}
+#empty[hidden] { display: none; }
+/* The keys that work right now, on a dark plate of their own so that they can be read over whatever is behind them. */
+#keys {
+  width: fit-content; max-width: 100%; margin-top: 6px; padding: 5px 10px 6px; border-radius: var(--r-plate); background: color-mix(in srgb, var(--plate) 86%, transparent);
+  color: color-mix(in srgb, var(--on-plate) 90%, transparent); font-size: 11.5px; line-height: 1.5;
+}
+#keys p { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#keys p + p { margin-top: 2px; }
+#keys kbd { background: color-mix(in srgb, var(--on-plate) 16%, transparent); border-color: color-mix(in srgb, var(--on-plate) 22%, transparent); color: var(--on-plate); font-size: 10.5px; padding: 0 4px; }
+/* With the keyboard in a terminal the plain keys are its program's: only the modified ones are shown, and the other way round. */
+body:has(#card.typing) #keys .office, body:not(:has(#card.typing)) #keys .typing { display: none; }
+
+/* --- who is being followed while no card is open ------------------------------------------ */
+#following {
+  position: fixed; top: 64px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; max-width: calc(100vw - 24px);
+  border-radius: var(--r-pill); background: var(--glass); box-shadow: var(--shadow);
+}
+#following[hidden] { display: none; }
+#following button { border: 0; background: none; border-radius: var(--r-pill); }
+#following-who { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 5px 4px 5px 12px; white-space: nowrap; }
+#following-who svg { flex: none; color: var(--accent); }
+#following-who span { color: var(--muted); }
+#following-who b { overflow: hidden; text-overflow: ellipsis; }
+#following-stop { padding: 2px 10px 4px 6px; font-size: 18px; line-height: 1; color: var(--muted); }
+#following-who:hover b { text-decoration: underline; }
+#following-stop:hover { color: var(--ink); }
+
+/* --- a journey to another place (web/ui/journey.js) ------------------------------------------ */
+/* The picture that was, over the one that is, fading off it: the office into a flight, a flight into the office. */
+#dissolve { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 1; transition: opacity 500ms ease-in-out; }
+#dissolve.off { opacity: 0; }
+#dissolve[hidden] { display: none; }
+/* The picture that is to come, fading in over the one that is: the new office over a flight still in the air. */
+#arrival { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity 500ms ease-in-out; }
+#arrival.on { opacity: 1; }
+#arrival[hidden] { display: none; }
+/* The cloud Hotdesk opens under: its colour is the picture's own, set by the page. */
+#cloud { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 220ms ease; }
+#cloud.on { opacity: 1; }
+#cloud[hidden] { display: none; }
+/* In the air nobody is in the office: no name tags, no bubbles, and nobody to follow. */
+body.flying #labels, body.flying #following { visibility: hidden; }
+/* The route, in the middle of what the card leaves of the window (`left` is set by the page). */
+#journey {
+  position: fixed; top: 64px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 24px);
+  padding: 4px 4px 4px 13px; border-radius: var(--r-pill); background: var(--glass); box-shadow: var(--shadow); white-space: nowrap;
+}
+#journey[hidden] { display: none; }
+#journey svg { flex: none; color: var(--accent); }
+#journey b { overflow: hidden; text-overflow: ellipsis; }
+#journey span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+#journey-skip { flex: none; border: 1px solid var(--line); background: var(--field); border-radius: var(--r-pill); padding: 2px 11px; margin-left: 4px; color: var(--muted); }
+#journey-skip:hover { background: var(--field-hover); color: var(--ink); }
+
+/* --- card for the selected agent: their live terminal, with a little trim around it ---- */
+#card {
+  position: fixed; right: 12px; top: 64px; bottom: 12px; width: clamp(480px, 50vw, 960px); max-width: calc(100vw - 24px);
+  display: flex; flex-direction: column; border-radius: var(--r-card); background: var(--paper); box-shadow: var(--shadow); overflow: hidden;
+  outline: 2px solid transparent; transition: outline-color 0.12s;
+}
+#card[hidden] { display: none; }
+/* A width of its own, from dragging the left edge (web/ui/cardsize.js): never so narrow that the terminal is no use, and never
+   so wide that it covers the roster (416 px and its margins), so that some office is always left beside it. */
+#card.sized { width: clamp(400px, var(--card-width), max(480px, calc(100vw - 452px))); }
+#card-edge { position: absolute; left: 0; top: 0; bottom: 0; width: 6px; z-index: 2; cursor: col-resize; touch-action: none; } /* over the terminal's own margin, not over its letters */
+#card-edge::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--focus); opacity: 0; transition: opacity 0.12s; }
+#card-edge:hover::after, body.sizing #card-edge::after { opacity: 0.6; }
+body.sizing { cursor: col-resize; user-select: none; -webkit-user-select: none; }
+#card.typing { outline-color: color-mix(in srgb, var(--focus) 60%, transparent); } /* the keyboard is in the terminal */
+#card header { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 8px 7px 14px; border-bottom: 1px solid var(--line); }
+#card-name { font-size: 14px; white-space: nowrap; }
+#card header code { color: var(--muted); font-size: 11.5px; }
+#card-state { font-weight: 600; color: var(--muted); white-space: nowrap; }
+#card-state[data-state="working"] { color: var(--working-ink); }
+#card-state[data-state="blocked"] { color: var(--warn-ink); }
+#card-state[data-state="done"] { color: var(--done-ink); }
+#card-state[data-state="error"] { color: var(--danger); }
+#card-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+#card-follow, #card-open {
+  border: 1px solid var(--line); background: var(--field); border-radius: var(--r-pill); padding: 2px 10px; font-size: 12px; color: var(--muted); white-space: nowrap;
+}
+#card-follow:hover, #card-open:hover { background: var(--field-hover); color: var(--ink); }
+#card-follow.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+#card-close { border: 0; background: none; font-size: 20px; line-height: 1; padding: 0 6px; color: var(--muted); }
+#card-body { position: relative; flex: 1 1 auto; min-height: 120px; }
+#card-term { position: absolute; inset: 0; }
+#card-term .screen { position: absolute; inset: 0; }
+/* What is going on with the terminal, laid over its top corner: it must not push the terminal about. */
+#card-note {
+  position: absolute; top: 8px; right: 14px; max-width: 70%; margin: 0; padding: 4px 10px; border-radius: var(--r-button); font-size: 12px;
+  background: var(--notice); color: var(--ask-ink); box-shadow: var(--shadow-small);
+}
+#card-note.calm { background: color-mix(in srgb, var(--paper) 94%, transparent); color: var(--muted); }
+#card-note[hidden] { display: none; }
+#card footer {
+  display: flex; align-items: center; gap: 10px; min-width: 0; height: 40px; flex: none; padding: 0 8px 0 14px; border-top: 1px solid var(--line);
+  font-size: 12px; color: var(--muted);
+}
+#card footer span { white-space: nowrap; flex: none; }
+#card footer span:empty { display: none; }
+#card footer > button { flex: none; } /* not the answers: a long choice gives way, or it would push "No" out of the card */
+/* The reminder of the keys gets what room is left, then the folder gives way, then what it cost: none may push a button out of the card. */
+#card footer #card-cwd { flex: 0 1000 auto; min-width: 40px; overflow: hidden; text-overflow: ellipsis; }
+#card footer #card-keys { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; opacity: 0.75; }
+/* The space and the tab their terminal is in: each is a button that names it (web/ui/rename.js). */
+#card-where { display: flex; align-items: baseline; gap: 4px; }
+#card-where button { border: 0; background: none; padding: 1px 2px; margin: 0 -2px; border-radius: var(--r-key); max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#card-where button:empty, #card-slash[hidden] { display: none; }
+#card footer #card-where:has(#card-space:empty):has(#card-tab:empty):has(#card-helper:empty) { display: none; } /* a terminal Herdr has no place for */
+#card-where button:hover:not(:disabled), #card-where button:focus-visible { background: var(--hover); color: var(--ink); outline: none; }
+#card-where button:disabled { cursor: default; }
+#card-slash { font-style: normal; opacity: 0.6; }
+#card.dark #card-where button:hover:not(:disabled), #card.dark #card-where button:focus-visible { background: rgba(255, 255, 255, 0.09); }
+/* What the session has cost so far (an estimate, at list price), today's share, the model's time and the lines changed: the sum
+   keeps its width, the rest gives way before a button is pushed out of the card. A click is the day's bill (web/ui/roster.js, Bill). */
+#card footer > #card-cost {
+  flex: 0 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 5px; border: 0; background: none; padding: 1px 5px; margin: 0 -5px;
+  border-radius: var(--r-key); color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden;
+}
+#card footer > #card-cost[hidden], #card-answers:not([hidden]) ~ #card-cost { display: none; }
+#card-cost b { flex: none; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+#card footer #card-cost span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#card footer #card-cost #card-cost-list { flex: none; }
+@media (max-width: 1640px) { #card footer #card-cost #card-cost-list { display: none; } } /* no room for the words in a card that narrow: the sign, the title and the day's bill say it */
+#card-cost:hover, #card-cost:focus-visible { background: var(--hover); color: var(--ink); outline: none; }
+#card.dark #card-cost:hover, #card.dark #card-cost:focus-visible { background: rgba(255, 255, 255, 0.09); }
+/* Beside what it cost there is no room for the reminder of the keys, which the plate under the roster has too. */
+#card-cost:not([hidden]) ~ #card-keys { display: none; }
+#card-cost:not([hidden]) ~ #card-dismiss { margin-left: auto; }
+#card-answers { display: flex; gap: 6px; flex: 1 1 0; min-width: 0; }
+#card-answers[hidden] { display: none; }
+#card-answers:not([hidden]) ~ span { display: none; }
+#card-answers button {
+  display: flex; gap: 7px; align-items: baseline; flex: 0 1 auto; min-width: 56px; border: 1px solid var(--ask-line); background: var(--ask); color: var(--ink);
+  border-radius: var(--r-control); padding: 4px 9px; white-space: nowrap; overflow: hidden;
+}
+#card-answers button span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* "flex" undoes "#card footer span" */
+#card-answers button.short { flex: none; }
+#card-answers button:hover:not(:disabled) { background: var(--ask-hover); border-color: var(--blocked); }
+#card-answers button:disabled { opacity: 0.55; cursor: default; }
+#card-answers button kbd { background: var(--field); flex: none; }
+#card-answers button.first { border-color: var(--blocked); font-weight: 600; }
+#card-answers button.no { border-color: var(--line); background: var(--field); }
+#card-answers button.first.no { border-color: var(--blocked); }
+@media (max-width: 1100px) { #card-keys, #card-title { display: none; } }
+/* A dark terminal theme (Herdr's graphite while the Mac is in dark mode): the trim goes dark with it,
+   in the theme's own background, so the card stays one piece. hud.js sets the class and --term-bg. */
+#card.dark { --paper: var(--term-bg, #17191d); --ink: #e6e8ec; --muted: #9aa0ab; --line: rgba(255, 255, 255, 0.13); color: var(--ink); }
+#card.dark #card-follow:not(.on), #card.dark #card-open, #card.dark #card-dismiss { background: transparent; }
+#card.dark #card-follow:not(.on):hover, #card.dark #card-open:hover, #card.dark #card-dismiss:hover { background: rgba(255, 255, 255, 0.09); color: var(--ink); }
+#card.dark #card-dismiss { color: #ff9a9a; }
+#card.dark #card-state[data-state="working"] { color: #8ab4ff; }
+#card.dark #card-state[data-state="blocked"] { color: #f5b85c; }
+#card.dark #card-state[data-state="done"] { color: #7bd99a; }
+#card.dark #card-state[data-state="error"] { color: #ff9a9a; }
+/* the answers keep their pale ground on a dark card, so their words keep the dark ink of the Classic set */
+#card.dark #card-answers button, #card.dark #card-answers button kbd { color: #1d2430; }
+#card.dark #card-note.calm { background: rgba(40, 44, 52, 0.94); color: var(--muted); }
+
+/* --- desk popover, after the booking tool ------------------------------------------------ */
+#deskpop {
+  position: fixed; width: 280px; padding: 16px 18px 14px; border-radius: var(--r-dialog); background: var(--paper); box-shadow: var(--shadow);
+  display: flex; flex-direction: column; gap: 5px; font-size: 15px;
+}
+#deskpop[hidden] { display: none; }
+#deskpop > b { font-size: 16px; }
+#deskpop > span { color: var(--muted); }
+#deskpop hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 7px 0 5px; }
+#deskpop .slot { display: flex; align-items: center; gap: 8px; }
+#deskpop .slot b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: 4px; }
+#deskpop .slot [hidden], #deskpop [hidden] { display: none; }
+#desk-slot { padding: 5px 13px; border-radius: var(--r-pill); background: var(--chip); color: var(--muted); font-size: 13px; }
+#desk-book { border: 0; border-radius: var(--r-control); padding: 6px 14px; background: var(--book); color: var(--on-accent); font-weight: 600; }
+#desk-hire, #desk-open { border: 1px solid var(--line); border-radius: var(--r-control); padding: 5px 12px; background: var(--field); font-weight: 600; }
+#desk-hire:hover, #desk-open:hover { background: var(--field-hover); }
+/* opened from the roster for someone without a desk: no booking part */
+#deskpop.memo #desk-date, #deskpop.memo .slot { display: none; }
+/* shells and dev servers standing on the desk */
+#desk-gear { display: flex; flex-direction: column; gap: 4px; }
+#desk-gear:empty { display: none; }
+#desk-gear button {
+  text-align: left; border: 1px solid var(--line); background: var(--field); border-radius: var(--r-control); padding: 5px 10px; font-size: 13px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#desk-gear button::before { content: ">_ "; font: 11px var(--mono); color: var(--muted); }
+#desk-gear button:hover { background: var(--field-hover); }
+/* a note for whoever sits here */
+#desk-note { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; font-size: 13px; }
+#note-waiting {
+  display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 7px 9px; border-radius: 3px 3px 9px 3px; background: var(--note-pale);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--note-ink) 25%, transparent); transform: rotate(-0.6deg);
+}
+#note-waiting span { flex: 1; min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+#note-withdraw { flex: none; border: 0; background: none; padding: 0; color: var(--note-ink); font-weight: 600; text-decoration: underline; font-size: 12px; white-space: nowrap; }
+#note-text, #hire-folder, #hire-prompt, #rename-name {
+  width: 100%; font: inherit; padding: 7px 10px; border-radius: var(--r-control); border: 1px solid var(--line); outline: none; resize: none; background: var(--field); color: var(--ink);
+}
+#note-text:focus, #hire-folder:focus, #hire-prompt:focus, #rename-name:focus { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 18%, transparent); }
+#desk-note .send { display: flex; align-items: center; gap: 8px; }
+#note-hint { flex: 1; color: var(--muted); font-size: 12px; line-height: 1.3; }
+#note-leave, #hire-go, #rename-go { flex: none; border: 0; border-radius: var(--r-control); padding: 7px 13px; background: var(--accent); color: var(--on-accent); font-weight: 600; white-space: nowrap; }
+#note-leave:disabled, #hire-go:disabled, #rename-go:disabled, #note-withdraw:disabled { opacity: 0.55; cursor: default; }
+#note-error, #hire-error, #rename-error, #confirm-error { margin: 0; color: var(--danger); font-weight: 600; font-size: 12px; }
+
+/* --- the menu on a right click: what can be done with whoever or whatever was clicked ---------- */
+#menu {
+  position: fixed; z-index: 7; min-width: 228px; max-width: min(340px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto;
+  padding: 5px; border-radius: var(--r-dialog); background: var(--paper); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 1px;
+  font-size: 13px; outline: none; user-select: none; -webkit-user-select: none;
+}
+#menu[hidden] { display: none; }
+/* who or what it is about: a name, and a line of where and how they are */
+#menu header { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 1px 7px; padding: 6px 10px 7px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+#menu header b { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+#menu header span { flex: 0 0 100%; min-width: 0; color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#menu hr { flex: none; width: auto; border: 0; border-top: 1px solid var(--line); margin: 4px 5px; }
+#menu .label { flex: none; margin: 2px 0 1px; padding: 0 10px; color: var(--muted); font-size: 11.5px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#menu .item {
+  flex: none; display: flex; align-items: baseline; gap: 9px; width: 100%; border: 0; background: none; border-radius: var(--r-control);
+  padding: 6px 10px; text-align: left; white-space: nowrap; outline: none;
+}
+#menu .item .name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#menu .item .hint { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 11.5px; text-align: right; }
+#menu .item .keys { flex: none; display: flex; gap: 4px; margin-left: auto; }
+#menu .item .hint + .keys { margin-left: 0; }
+#menu .item.at { background: var(--tint-strong); } /* the pointer moves the same mark as the arrow keys do */
+#menu .item.off { cursor: default; }
+#menu .item.off .name { opacity: 0.45; }
+#menu .item.danger:not(.off) .name { color: var(--danger); }
+#menu .item.danger.at:not(.off) { background: var(--danger-pale); }
+/* the choices of someone who is waiting, as on their bubble: each sends exactly what it says */
+#menu .item.answer { border: 1px solid var(--ask-line); background: var(--ask); border-radius: var(--r-answer); padding: 4px 9px 4px 6px; margin: 1px 5px; width: auto; font-weight: 500; gap: 7px; }
+#menu .item.answer.first { border-color: var(--blocked); }
+#menu .item.answer.no { background: var(--field); border-color: var(--line); color: var(--muted); }
+#menu .item.answer.first.no { border-color: var(--blocked); color: var(--ink); }
+#menu .item.answer.at { background: var(--ask-hover); border-color: var(--blocked); color: var(--ink); }
+#menu .item.answer kbd { font-size: 10px; padding: 0 4px; background: var(--field); flex: none; }
+
+/* --- a peek: somebody's last lines without selecting them (web/ui/peek.js) ---------------------- */
+/* Under the pointer it takes no clicks: whatever is behind it is still the pointer's. Pinned, it is a panel like any other. */
+#peek {
+  position: fixed; z-index: 6; width: min(540px, calc(100vw - 16px)); max-height: calc(100vh - 16px); display: flex; flex-direction: column;
+  border-radius: var(--r-dialog); background: var(--paper); box-shadow: var(--shadow); font-size: 12px; outline: none; pointer-events: none; overflow: hidden;
+}
+#peek[hidden], #peek [hidden] { display: none; }
+#peek.pinned { pointer-events: auto; }
+/* who, and how they are; then where, and what they are at */
+#peek header { flex: none; display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: baseline; gap: 1px 7px; padding: 9px 9px 8px 12px; border-bottom: 1px solid var(--line); }
+#peek-dot { align-self: center; }
+#peek-name { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#peek-state { font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#peek-state[data-state="working"] { color: var(--working-ink); }
+#peek-state[data-state="blocked"] { color: var(--warn-ink); }
+#peek-state[data-state="done"] { color: var(--done-ink); }
+#peek-state[data-state="error"] { color: var(--danger); }
+#peek-close { grid-column: 4; align-self: start; border: 0; background: none; font-size: 20px; line-height: 0.9; padding: 0 5px; color: var(--muted); }
+#peek:not(.pinned) #peek-close { display: none; }
+#peek-where, #peek-what { grid-column: 1 / -1; min-width: 0; }
+#peek-where { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#peek-what { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+#peek-where:empty, #peek-what:empty { display: none; }
+/* What was read: under the pointer as many of the last rows as there is room for, pinned all of them, to scroll and to select in. */
+#peek-body { flex: 1 1 auto; min-height: 0; max-height: min(44vh, 330px); overflow: hidden; padding: 7px 0; font: 11px/1.4 var(--mono); outline: none; overflow-wrap: anywhere; }
+#peek.pinned #peek-body { max-height: min(62vh, 560px); overflow-y: auto; user-select: text; -webkit-user-select: text; cursor: text; }
+#peek .none { margin: 0; padding: 6px 12px; color: var(--muted); font: 12px/1.4 var(--font); }
+/* A screen (peek.js, readable): a row is folded where the panel ends and goes on under where its own words begin; a row
+   with wide gaps keeps its first part at the left edge and its last at the right; a frame is drawn as one, as wide as the panel. */
+#peek .line { padding: 0 12px 0 calc(12px + var(--in, 0) * 1ch); text-indent: calc(var(--hang, 0) * -1ch); white-space: pre-wrap; }
+#peek .line.dim { color: var(--muted); }
+#peek .line.parted { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 3ch; text-indent: 0; }
+#peek .line.parted span:last-child { margin-left: auto; } /* at the right edge in a row of its own too */
+#peek .gap { height: 0.6em; }
+#peek .rule { height: 0; margin: 0.5em 12px; border-top: 1px solid color-mix(in srgb, var(--muted) 45%, transparent); }
+#peek .framed, #peek .edge { margin: 0 10px; border: solid color-mix(in srgb, var(--muted) 45%, transparent); border-width: 0 1px; }
+#peek .line.framed { padding: 0 8px 0 calc(8px + var(--in, 0) * 1ch); }
+#peek .rule.framed { margin: 0 10px; padding: 0.5em 0 0; height: 0.5em; box-sizing: content-box; border-width: 0 1px; background: linear-gradient(color-mix(in srgb, var(--muted) 45%, transparent), color-mix(in srgb, var(--muted) 45%, transparent)) 0 0.5em / 100% 1px no-repeat; }
+#peek .edge { min-height: 6px; padding: 0 8px; color: var(--muted); }
+#peek .edge.top { margin-top: 3px; border-top-width: 1px; border-radius: var(--r-key) var(--r-key) 0 0; }
+#peek .edge.top span { display: block; padding: 2px 0 1px; }
+#peek .edge.bottom { margin-bottom: 3px; border-bottom-width: 1px; border-radius: 0 0 var(--r-key) var(--r-key); }
+/* The last of a helper's transcript: what it was asked, what it said, the tools it took up and what came back. */
+#peek .said { display: flex; align-items: baseline; gap: 8px; padding: 2px 12px; font: 12px/1.4 var(--font); white-space: pre-wrap; }
+#peek .said > span { flex: 1 1 0; min-width: 0; }
+#peek .said time { flex: none; color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+#peek .said.task { margin: 0 8px 5px; padding: 5px 8px; border-radius: var(--r-control); background: var(--tint); }
+#peek .said.task i { flex: none; font-style: normal; font-weight: 600; color: var(--muted); }
+#peek .said.task > span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+#peek .said.tool, #peek .said.result { font: 11px/1.4 var(--mono); }
+#peek .said.tool { margin-top: 3px; }
+#peek .said.tool b { flex: none; padding: 0 5px; border-radius: var(--r-key); background: var(--chip); font-weight: 600; }
+#peek .said.tool > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#peek .said.result { padding-left: 24px; color: var(--muted); }
+#peek .said.result.failed { color: var(--danger); } /* the tool failed */
+#peek .said.result > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#peek.pinned .said.task > span, #peek.pinned .said.result > span { -webkit-line-clamp: 8; }
+#peek.pinned .said.tool > span { white-space: pre-wrap; }
+#peek footer { flex: none; display: flex; align-items: center; gap: 10px; min-height: 31px; padding: 5px 7px 6px 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11.5px; }
+#peek-caption { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#peek-hint { flex: none; opacity: 0.8; white-space: nowrap; }
+#peek-hint:empty { display: none; }
+#peek-open { flex: none; border: 0; border-radius: var(--r-control); padding: 5px 11px; background: var(--accent); color: var(--on-accent); font-weight: 600; white-space: nowrap; }
+#peek-open:focus-visible, #peek-close:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+/* --- who cost what today, and the two limits: it hangs under the sum in the top bar (web/ui/roster.js, Bill) --- */
+#bill {
+  position: fixed; z-index: 6; width: 330px; max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); overflow-y: auto; padding: 12px 14px 11px;
+  border-radius: var(--r-dialog); background: var(--paper); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 9px; outline: none;
+}
+#bill[hidden], #bill [hidden] { display: none; }
+#bill header { display: flex; align-items: baseline; font-size: 15px; }
+#bill-total { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+#bill-rows, #bill-limits, #bill-note { padding-top: 9px; border-top: 1px solid var(--line); }
+#bill-rows { display: flex; flex-direction: column; gap: 4px; }
+#bill .who { display: grid; grid-template-columns: 9px minmax(0, 1fr) auto 58px; align-items: baseline; gap: 8px; }
+#bill .who .dot { align-self: center; }
+#bill .who b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#bill .who .whole { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+#bill .sum { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#bill-limits { display: flex; flex-direction: column; gap: 7px; }
+#bill .limit { display: grid; grid-template-columns: auto minmax(40px, 1fr) 40px; align-items: center; gap: 1px 9px; }
+#bill .limit .meter { width: auto; height: 6px; }
+#bill .limit .until { grid-column: 1 / -1; color: var(--muted); font-size: 11.5px; }
+#bill .limit .until:empty { display: none; }
+#bill-note { margin: 0; color: var(--muted); font-size: 11.5px; line-height: 1.35; }
+
+/* --- the picker over the roster (⌘P): the roster's rows under a field to type in ------------- */
+#picker {
+  position: fixed; top: 112px; left: 50%; transform: translateX(-50%); width: 580px; max-width: calc(100vw - 24px); z-index: 6;
+  display: flex; flex-direction: column; border-radius: var(--r-card); background: var(--paper); box-shadow: var(--shadow); overflow: hidden;
+}
+#picker[hidden], #picker [hidden] { display: none; }
+#picker-text { font: inherit; font-size: 15px; padding: 12px 16px; border: 0; border-bottom: 1px solid var(--line); outline: none; background: none; color: var(--ink); }
+#picker-text::placeholder { color: var(--muted); opacity: 0.75; }
+#picker-list { display: flex; flex-direction: column; max-height: min(52vh, 430px); overflow-y: auto; padding: 4px 0; }
+#picker-list:empty { display: none; }
+#picker .row:hover { background: none; } /* the pointer moves the same mark as the arrow keys do */
+#picker .row.at { background: var(--tint-strong); }
+#picker .row .pick { padding: 6px 16px; grid-template-columns: 9px fit-content(50%) minmax(0, 1fr) auto; }
+#picker .row .plane { display: grid; place-items: center; width: 9px; color: var(--accent); } /* a journey: a paper plane where a person has their dot */
+/* As the command palette (">" typed first): what Hotdesk can do, how things stand, and the keys it has. */
+#picker .row.command .pick { grid-template-columns: 9px fit-content(72%) minmax(0, 1fr) auto; }
+#picker .row .mark { font-style: normal; font-weight: 600; color: var(--accent); line-height: 1; text-align: center; }
+#picker .row.command .main b { font-weight: 500; }
+#picker .row .keys { display: flex; gap: 4px; }
+#picker .row.off .main, #picker .row.off .mark, #picker .row.off .keys { opacity: 0.45; }
+#picker-none { margin: 0; padding: 14px 16px; color: var(--muted); }
+#picker-keys { margin: 0; padding: 7px 16px 8px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* --- a name for a tab or a space (F2, Shift+F2, or the card's line that says where) ------------ */
+#rename {
+  position: fixed; width: 300px; max-width: calc(100vw - 24px); padding: 12px 14px; border-radius: var(--r-dialog); background: var(--paper); box-shadow: var(--shadow);
+  display: flex; flex-direction: column; gap: 7px; z-index: 5;
+}
+#rename[hidden], #rename [hidden] { display: none; }
+#rename header { display: flex; align-items: center; font-size: 15px; }
+#rename-close { margin-left: auto; border: 0; background: none; font-size: 20px; line-height: 1; color: var(--muted); }
+#rename p { margin: 0; }
+#rename-hint { color: var(--muted); font-size: 12px; line-height: 1.35; }
+#rename footer { display: flex; justify-content: flex-end; margin-top: 2px; }
+
+/* --- hiring and sending home ---------------------------------------------------------------- */
+#hire {
+  position: fixed; width: 320px; max-width: calc(100vw - 24px); padding: 14px 16px; border-radius: var(--r-dialog); background: var(--paper); box-shadow: var(--shadow);
+  display: flex; flex-direction: column; gap: 6px; z-index: 5;
+}
+#hire[hidden], #hire [hidden] { display: none; }
+#hire header { display: flex; align-items: center; font-size: 16px; }
+#hire-close { margin-left: auto; border: 0; background: none; font-size: 20px; line-height: 1; color: var(--muted); }
+#hire p { margin: 0; }
+#hire-about { color: var(--muted); margin-bottom: 4px; }
+#hire label { font-weight: 600; font-size: 12px; margin-top: 4px; }
+#hire label i { font-style: normal; font-weight: 400; color: var(--muted); }
+#hire-folder { font: 12px var(--mono); }
+/* The folders that begin as typed hang under the field, over what follows it (web/ui/folders.js). */
+#hire .combo { position: relative; display: flex; }
+#hire-found {
+  position: absolute; z-index: 1; left: 0; right: 0; top: calc(100% + 4px); overflow-y: auto; padding: 4px 0; border: 1px solid var(--line);
+  border-radius: var(--r-control); background: var(--paper); box-shadow: var(--shadow); font: 12px var(--mono);
+}
+#hire-found .found { display: flex; align-items: baseline; padding: 4px 10px; white-space: nowrap; cursor: pointer; }
+#hire-found .found b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+#hire-found .found i { font-style: normal; color: var(--muted); }
+#hire-found .found .used { margin-left: auto; padding-left: 10px; font: 11px var(--font); color: var(--muted); }
+#hire-found .found.at { background: var(--tint-strong); }
+#hire-found p { padding: 4px 10px 2px; font: 11.5px/1.35 var(--font); color: var(--muted); overflow-wrap: anywhere; }
+#hire-found .found + p { margin-top: 4px; border-top: 1px solid var(--line); padding-top: 6px; }
+#hire-found p + p { padding-top: 2px; }
+#hire-recent { display: flex; flex-wrap: wrap; gap: 4px; }
+#hire-recent:empty { display: none; }
+#hire-recent button {
+  border: 1px solid var(--line); background: var(--field); border-radius: var(--r-pill); padding: 1px 9px; font-size: 12px; color: var(--muted);
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#hire-recent button:hover { background: var(--field-hover); color: var(--ink); }
+#hire footer { display: flex; justify-content: flex-end; margin-top: 4px; }
+
+#confirm {
+  width: 400px; max-width: calc(100vw - 24px); padding: 18px 20px 16px; border: 0; border-radius: var(--r-dialog); background: var(--paper); color: var(--ink);
+  box-shadow: var(--shadow); font: inherit;
+}
+#confirm::backdrop { background: var(--veil); }
+#confirm > b { font-size: 16px; }
+#confirm p { margin: 8px 0 0; }
+#confirm ul { margin: 8px 0 0; padding-left: 18px; }
+#confirm li { margin: 3px 0; }
+#confirm li::marker { color: var(--error); }
+#confirm-kept { color: var(--muted); font-size: 12px; }
+#confirm-kept[hidden], #confirm-error[hidden] { display: none; }
+#confirm-yes kbd { margin-left: 6px; background: none; border-color: currentColor; color: inherit; opacity: 0.8; }
+
+/* every key there is (ui/keysheet.js) */
+#keysheet {
+  width: 860px; max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); box-sizing: border-box; padding: 16px 20px 18px; border: 0; border-radius: var(--r-dialog);
+  background: var(--paper); color: var(--ink); box-shadow: var(--shadow); font: inherit; overflow: auto;
+}
+#keysheet::backdrop { background: var(--veil); }
+#keysheet header { display: flex; justify-content: space-between; align-items: center; }
+#keysheet header b { font-size: 16px; }
+#keysheet-close { border: 0; background: none; padding: 2px; }
+#keysheet-keys { columns: 2 340px; column-gap: 28px; }
+#keysheet section { break-inside: avoid; padding-top: 12px; }
+#keysheet h3 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+#keysheet dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 5px 12px; align-items: baseline; font-size: 13px; }
+#keysheet dt { white-space: nowrap; }
+#keysheet dd { margin: 0; }
+#confirm code { font: 11px var(--mono); }
+#confirm footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+#confirm footer button { border-radius: var(--r-control); padding: 7px 14px; font-weight: 600; }
+#confirm-no { border: 1px solid var(--line); background: var(--field); }
+#confirm-no:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+#confirm-yes { border: 0; background: var(--danger); color: var(--on-accent); }
+#confirm-yes:disabled { opacity: 0.55; cursor: default; }
+/* "Send home" in the card's footer: there, but not shouting */
+#card-dismiss { border: 1px solid var(--line); border-radius: var(--r-control); padding: 6px 10px; background: var(--field); color: var(--danger); font-weight: 600; white-space: nowrap; }
+#card-dismiss:hover { background: var(--danger-pale); border-color: var(--danger-line); }
+
+#toast {
+  position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); padding: 8px 16px; border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--plate) 86%, transparent); color: var(--on-plate); font-weight: 600; box-shadow: var(--shadow); pointer-events: none;
+}
+#toast[hidden] { display: none; }
+
+/* --- how the frames are coming (web/ui/meter.js) -------------------------------------------- */
+/* Under the top bar on the left, where nothing else of the page is. As dark in both colour sets: numbers to be read over any picture. */
+#meter {
+  --meter-fine: #8fa0b8; --meter-late: var(--error); --meter-line: #ffffff38;
+  position: fixed; left: 12px; top: 64px; z-index: 5; min-width: 264px; padding: 8px 12px 9px; border-radius: var(--r-plate);
+  background: #10151fee; color: #e8edf5; font: 11px/1.5 var(--mono); font-variant-numeric: tabular-nums; cursor: default; user-select: none; -webkit-user-select: none;
+}
+#meter[hidden] { display: none; }
+#meter p { margin: 0; white-space: pre; color: #b4bfd0; }
+#meter p.fps { font-size: 13px; font-weight: 600; color: #fff; }
+#meter p.fps.late { color: #ffb4b4; }
+#meter canvas { display: block; width: 240px; height: 40px; margin: 6px 0 5px; }
+#meter p.lates:empty { display: none; }
+
+#fatal {
+  position: fixed; left: 12px; right: 12px; bottom: 12px; margin: 0; padding: 12px; border-radius: var(--r-plate); background: var(--fatal); color: var(--on-accent);
+  white-space: pre-wrap; font: 12px var(--mono); z-index: 10;
+}
+#fatal[hidden] { display: none; }
+
+/* --- narrow windows and fingers ------------------------------------------------------------- */
+/* Tried in Chrome's device emulation only. */
+html, body { overscroll-behavior: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#roster-fold { display: none; }
+/* The top bar has to stay in one line: wherever it has too little room the day's sum gives way first, piece by piece (above, #bill-open); as the window narrows the bar gives up the date, then the building and floor, the time there and the words beside the counts, then the turn arrows and the way to the looks. The name of the place stays: it is the way to the other places. */
+#top > * { white-space: nowrap; }
+@media (max-width: 1200px) { #top #date { display: none; } }
+@media (max-width: 1100px) { #place-where, #top #there { display: none; } } /* the list of places has the time there */
+@media (max-width: 1060px) { .count span { display: none; } } /* the colours say which count is which */
+@media (max-width: 880px) { #turn-left, #turn-right, #view-looks { display: none; } #top .turn { margin-right: 0; } } /* Q and E turn, L changes the look */
+@media (max-width: 920px) { #top > #bill-open { display: none; } } /* what the day has cost is on every card and in the palette */
+/* No room for the list beside an open terminal: the list steps aside until the card is closed. */
+@media (max-width: 920px) { body:has(#card:not([hidden])) #rosterbox { display: none; } }
+@media (max-width: 760px) {
+  #top { top: 8px; left: 8px; right: 8px; gap: 6px; flex-wrap: wrap; }
+  #top > * { padding: 5px 8px; gap: 6px; }
+  #place-where, #top #date, #top #weather, #top #there { display: none; } /* the name of the place and the clock stay */
+  #places .keys { display: none; }
+  #place-title { max-width: 30vw; overflow: hidden; text-overflow: ellipsis; } /* "Flying to …" must not push the counts into the next row */
+  #top .counts { padding: 3px 4px; gap: 0; }
+  .count span { display: none; } /* the colours say which count is which */
+  .count { padding: 4px 6px; }
+  #top .views { gap: 4px; }
+  #turn-left, #turn-right, #view-looks, #core:not(.warn) { display: none; } /* two fingers turn the view */
+  #top .turn { margin-right: 0; }
+  #rosterbox { left: 8px; right: 8px; bottom: 8px; width: auto; max-width: none; display: flex; flex-direction: column; align-items: flex-start; }
+  #roster { align-self: stretch; max-height: 32vh; border-radius: var(--r-panel) var(--r-panel) var(--r-panel) 0; }
+  #keys { display: none; }
+  /* the whole list folds down to one line, so that the office can be seen */
+  #roster-fold {
+    pointer-events: auto; display: flex; align-items: center; gap: 8px; order: 2; border: 0; padding: 6px 12px; border-radius: 0 0 var(--r-panel) var(--r-panel);
+    background: var(--glass); box-shadow: var(--shadow); color: var(--muted); font-size: 12px;
+  }
+  #roster-fold .fold { width: 6px; height: 6px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); margin-bottom: 3px; }
+  #rosterbox.closed #roster { display: none; }
+  #rosterbox.closed #roster-fold { border-radius: var(--r-panel); }
+  #rosterbox.closed #roster-fold .fold { transform: rotate(-135deg); margin-bottom: -3px; }
+  #empty { order: 3; }
+  #toast { bottom: auto; top: 96px; max-width: calc(100vw - 24px); text-align: center; border-radius: var(--r-card); }
+  #card { top: 54px; } /* the top bar is lower here */
+  #card-edge { display: none; } /* the card fills the window: there is nothing to drag */
+  #following, #journey { top: 54px; }
+}
+@media (max-width: 460px) { #card { top: 92px; } } /* and two rows here */
+@media (max-width: 460px) { #following, #journey { top: 92px; } }
+@media (pointer: coarse) {
+  /* a finger needs more to aim at than a mouse pointer, and has no hover */
+  #keys { display: none; }
+  .tag .name { padding: 5px 10px 5px 8px; }
+  .tag.helper .name { padding: 4px 8px 4px 7px; }
+  .bubble .answers { gap: 5px; }
+  .bubble .answers button { padding: 7px 10px 7px 7px; font-size: 13px; }
+  .count { padding: 6px 8px; }
+  #place-open { padding-top: 6px; padding-bottom: 6px; margin-top: -6px; margin-bottom: -6px; }
+  #places button { padding-top: 11px; padding-bottom: 11px; }
+  #places .keys { display: none; }
+  #hire-open { width: 30px; height: 30px; }
+  #top .views > button, #top .views > a { padding: 5px 10px; }
+  #roster .group { padding-top: 9px; padding-bottom: 5px; }
+  .row .pick { padding-top: 9px; padding-bottom: 9px; }
+  .row .memo { opacity: 0.45; width: 40px; }
+  .row .eye { opacity: 0.55; width: 34px; }
+  #desk-book, #desk-hire, #desk-open, #note-leave, #hire-go, #rename-go { padding-top: 9px; padding-bottom: 9px; }
+  #note-text, #hire-folder, #hire-prompt, #rename-name { font-size: 16px; } /* smaller than this and iOS zooms the page in on focus */
+}

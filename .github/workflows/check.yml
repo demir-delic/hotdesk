@@ -1,0 +1,25 @@
+# The smoke check and the rules for public words and for commit messages, on every push and
+# pull request.
+# macOS because that is where the office is written and checked (README.md, "Where it runs");
+# the check drives the Chrome that GitHub's macOS runners come with.
+name: check
+on:
+  push:
+  pull_request:
+jobs:
+  check:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # every commit, for `npm run commits`
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - run: npm ci
+      - run: npm run public
+      - run: npm run commits
+      - run: npm run check
+        env:
+          CHECK_PATIENCE: 4 # the runner draws without a graphics card: every wait may take four times as long
